@@ -14,6 +14,26 @@ public sealed class BasicAuthParserTests : HostedUnitTest
     }
 
     [Test]
+    public async ValueTask Long_unicode_header_round_trips_through_the_pooled_path()
+    {
+        var context = new DefaultHttpContext();
+        string expected = new string('x', 300) + ":é";
+        string encoded = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("user:" + expected));
+        context.Request.Headers.Authorization = "Basic " + encoded;
+
+        bool parsed = BasicAuthParser.TryReadBasicCredentials(context, out var username, out var password, out var buffer);
+        try
+        {
+            bool matches = parsed && username.SequenceEqual("user") && password.SequenceEqual(expected);
+            await Assert.That(matches).IsTrue();
+        }
+        finally
+        {
+            BasicAuthParser.Clear(buffer);
+        }
+    }
+
+    [Test]
     public async ValueTask Valid_credentials_are_returned_and_can_be_cleared(CancellationToken cancellationToken)
     {
         var context = new DefaultHttpContext();
